@@ -27,3 +27,23 @@ de chat. No realiza despliegues, etiquetas, borrados ni copias de datos.
 3. Validar la salud y las rutas del widget a través del proxy, sin cambiar
    Nginx ni reiniciar Redis. Solo después registrar y comparar las imágenes
    antes y después de un despliegue aprobado. No habilitar borrado automático.
+
+## Límite del VPS
+
+El archivo base conserva **256 MiB** para otras instalaciones. El override
+explícito `docker-compose.vps.yml` establece **512 MiB** solo para la app.
+La configuración combinada coincide con el Compose local ya ajustado sin
+cambiar Redis.
+
+Para verificar el modelo del VPS antes de un despliegue autorizado, sin
+imprimir las variables de entorno:
+
+    docker compose -p super-chat-manager -f docker-compose.yml -f docker-compose.vps.yml config --format json \
+      | jq -e '.services["super-chat-manager"].deploy.resources.limits.memory | tonumber == 536870912'
+
+La huella histórica de la app aún difiere del modelo actual. No usar esa
+diferencia para recrear automáticamente el contenedor. Si más adelante se
+autoriza un despliegue con ambos archivos, pasa el mismo orden al informe:
+
+    python3 -B scripts/report-retention.py --compose-file docker-compose.yml \
+      --compose-override docker-compose.vps.yml

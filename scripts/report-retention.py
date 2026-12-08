@@ -27,13 +27,16 @@ def docker(*args):
                           text=True, timeout=15).stdout.strip()
 
 
-def snapshot(path, run):
+def snapshot(files, run):
     result = {}
     for service, name in SERVICES.items():
         fields = run("container", "inspect", "--format", FMT, name).split("\t")
-        actual, cid, image, state, health, project, owner, files, config = fields
-        if ((actual, state, health, project, owner, files) !=
-                ("/" + name, "running", "healthy", PROJECT, service, str(path))
+        actual, cid, image, state, health, project, owner, active_files, config = fields
+        expected = [str(file) for file in files]
+        allowed_file_lists = (expected, expected[:1]) if service == "redis" else (expected,)
+        if ((actual, state, health, project, owner) !=
+                ("/" + name, "running", "healthy", PROJECT, service)
+                or active_files.split(",") not in allowed_file_lists
                 or not SHA.fullmatch(cid) or not SHA.fullmatch(config)
                 or not image.startswith("sha256:") or not SHA.fullmatch(image[7:])):
             raise ValueError(f"No se pudo confirmar identidad o salud de {service}")
@@ -41,9 +44,10 @@ def snapshot(path, run):
     return result
 
 
-def desired(path, run):
-    out = run("compose", "--project-name", PROJECT, "--project-directory", str(path.parent),
-              "--file", str(path), "config", "--hash", "*")
+def desired(files, run):
+    file_args = tuple(arg for file in files for arg in ("--file", str(file)))
+    out = run("compose", "--project-name", PROJECT, "--project-directory", str(files[0].parent),
+              *file_args, "config", "--hash", "*")
     entries = {}
     for row in out.splitlines():
         service, digest = row.split()
@@ -80,9 +84,10 @@ def is_retention_tag(tag):
     return True
 
 
-def collect(path, keep=3, run=docker):
-    active, refs, config = snapshot(path, run), image_tags(run), desired(path, run)
-    if active != snapshot(path, run) or refs != image_tags(run) or config != desired(path, run):
+def collect(path, keep=3, run=docker, overrides=()):
+    files = (path, *overrides)
+    active, refs, config = snapshot(files, run), image_tags(run), desired(files, run)
+    if active != snapshot(files, run) or refs != image_tags(run) or config != desired(files, run):
         raise ValueError("El estado cambió durante el inventario; vuelve a ejecutar")
     current = active[APP]["image_id"]
     seen, history, aliases = {current}, [], []
@@ -116,12 +121,14 @@ def collect(path, keep=3, run=docker):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--compose-file", type=Path, required=True)
+    p.add_argument("--compose-override", action="append", type=Path, default=[])
     p.add_argument("--keep", type=int, default=3)
     args = p.parse_args()
     if not 1 <= args.keep <= 50:
         p.error("--keep debe estar entre 1 y 50")
     try:
-        report = collect(args.compose_file.resolve(strict=True), args.keep)
+        extras = tuple(file.resolve(strict=True) for file in args.compose_override)
+        report = collect(args.compose_file.resolve(strict=True), args.keep, overrides=extras)
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         msg = str(exc) if isinstance(exc, ValueError) else "No se pudo consultar Docker o Compose"
         print("retención: " + msg, file=sys.stderr)

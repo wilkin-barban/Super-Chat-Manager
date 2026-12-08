@@ -87,6 +87,32 @@ class Retention(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "cambió"):
                 R["collect"](PATH, run=run)
 
+    def test_accepts_unchanged_redis_after_application_only_deploy(self):
+        overlay = Path("/lab/docker-compose.vps.yml")
+        app = identity(APP, NOW).replace(str(PATH), f"{PATH},{overlay}")
+        redis = identity("redis", REDIS).replace(str(PATH), f"{PATH},{overlay}")
+        calls = []
+
+        def run(*cmd):
+            if cmd[0] == "compose":
+                calls.append(cmd)
+            return original(*cmd)
+
+        original = fake(app=app, redis=redis)
+        got = R["collect"](PATH, run=run, overrides=(overlay,))
+        self.assertEqual(got["current"]["image_id"], NOW)
+        self.assertEqual(len(calls), 2)
+        for cmd in calls:
+            self.assertEqual(cmd[5:9], ("--file", str(PATH), "--file", str(overlay)))
+        unchanged_redis = identity("redis", REDIS)
+        got = R["collect"](PATH, run=fake(app=app, redis=unchanged_redis), overrides=(overlay,))
+        self.assertTrue(got["redis"]["compose_matches_running"])
+        foreign_redis = unchanged_redis.replace(str(PATH), "/another/compose.yml")
+        with self.assertRaisesRegex(ValueError, "identidad"):
+            R["collect"](PATH, run=fake(app=app, redis=foreign_redis), overrides=(overlay,))
+        with self.assertRaisesRegex(ValueError, "identidad"):
+            R["collect"](PATH, run=fake(app=app, redis=redis))
+
     def test_rejects_conflicting_aliases(self):
         with self.assertRaisesRegex(ValueError, "ambiguo"):
             R["collect"](PATH, run=fake(tags=refs(("latest", NOW), ("latest", PREV))))

@@ -1,0 +1,7 @@
+# Explicit production overlay. Other hosts keep the defaults in docker-compose.yml.
+services:
+  super-chat-manager:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
