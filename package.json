@@ -29,7 +29,7 @@
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
-    "express": "^4.18.2",
+    "express": "^4.22.3",
     "express-rate-limit": "^7.2.0",
     "geoip-lite": "^2.0.1",
     "helmet": "^7.1.0",
@@ -55,5 +55,8 @@
   "allowScripts": {
     "sqlite3@6.0.1": true,
     "canvas@2.11.2": true
+  },
+  "overrides": {
+    "tar": "8.1.5"
   }
 }
