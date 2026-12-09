@@ -33,7 +33,10 @@ de chat. No realiza despliegues, etiquetas, borrados ni copias de datos.
 El archivo base conserva **256 MiB** para otras instalaciones. El override
 explícito `docker-compose.vps.yml` establece **512 MiB** solo para la app.
 La configuración combinada coincide con el Compose local ya ajustado sin
-cambiar Redis.
+cambiar Redis. El CI vuelve a comparar ambos modelos con una configuración
+ficticia: rechaza cambios a Redis, puertos, volúmenes u otras opciones.
+
+    python3 -B scripts/test-compose-vps.py
 
 Para verificar el modelo del VPS antes de un despliegue autorizado, sin
 imprimir las variables de entorno:

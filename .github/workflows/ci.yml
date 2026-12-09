@@ -42,6 +42,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Verify VPS Compose memory override
+        run: python3 -B scripts/test-compose-vps.py
+
       - name: Build image
         run: docker build --pull -t super-chat-manager:ci .
 
