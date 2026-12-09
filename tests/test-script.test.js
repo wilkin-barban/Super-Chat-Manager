@@ -70,8 +70,8 @@ describe('script npm test', () => {
 });
 
 describe('historia de versiones de Node', () => {
-  it('engines declara node >=22', () => {
-    assert.equal(pkg.engines.node, '>=22', 'package.json engines.node debe ser >=22');
+  it('engines declara node >=22.13.0 para PDF.js', () => {
+    assert.equal(pkg.engines.node, '>=22.13.0', 'package.json engines.node debe cubrir el mínimo de PDF.js (22.13.0)');
   });
 
   it('el Dockerfile usa una imagen base node:24', () => {

@@ -25,22 +25,22 @@
   },
   "dependencies": {
     "@socket.io/redis-adapter": "^8.3.0",
-    "axios": "^1.6.2",
+    "axios": "^1.22.0",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
-    "express": "^4.18.2",
+    "express": "^4.22.3",
     "express-rate-limit": "^7.2.0",
-    "geoip-lite": "^2.0.1",
+    "geoip-lite": "^2.0.3",
     "helmet": "^7.1.0",
-    "multer": "^2.1.1",
+    "multer": "^2.5.0",
     "node-cache": "5.1.2",
     "openai": "^4.104.0",
-    "pdfjs-dist": "^3.11.174",
+    "pdfjs-dist": "^6.5.438",
     "pino": "^9.6.0",
     "redis": "^5.12.1",
     "sentiment": "^5.0.2",
-    "socket.io": "^4.7.2",
+    "socket.io": "^4.8.4",
     "sqlite": "^5.1.1",
     "sqlite3": "^6.0.1",
     "telegraf": "^4.15.3"
@@ -50,10 +50,13 @@
     "nodemon": "^3.0.2"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13.0"
   },
   "allowScripts": {
     "sqlite3@6.0.1": true,
     "canvas@2.11.2": true
+  },
+  "overrides": {
+    "tar": "8.1.5"
   }
 }
