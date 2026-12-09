@@ -1,16 +1,19 @@
 'use strict';
 
-const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
+const path = require('node:path');
+
+const pdfjsRoot = path.dirname(require.resolve('pdfjs-dist/package.json'));
+const assetDirectory = (name) => path.join(pdfjsRoot, name) + path.sep;
 
 /**
- * Extracts raw text content from a PDF Buffer using pdfjs-dist legacy CJS wrapper.
- * Validates magic bytes (%PDF-) and throws descriptive errors on invalid input or format.
+ * Extract raw text from a PDF Buffer. The legacy ESM build is loaded only for
+ * PDF requests; Node caches the import across calls.
  *
- * @param {Buffer} buffer - Raw PDF file buffer
- * @returns {Promise<string>} Extracted text string
+ * @param {Buffer} buffer - Raw PDF data
+ * @returns {Promise<string>} Text in page order
  */
 async function extractPdfText(buffer) {
-  if (!buffer || !Buffer.isBuffer(buffer)) {
+  if (!Buffer.isBuffer(buffer)) {
     throw new Error('Input must be a Buffer');
   }
 
@@ -18,30 +21,34 @@ async function extractPdfText(buffer) {
     throw new Error('Not a valid PDF file: missing %PDF- magic bytes');
   }
 
-  const data = new Uint8Array(buffer);
-  const loadingTask = pdfjsLib.getDocument({
-    data,
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = getDocument({
+    data: new Uint8Array(buffer),
     useSystemFonts: true,
     disableFontFace: true,
+    standardFontDataUrl: assetDirectory('standard_fonts'),
+    cMapUrl: assetDirectory('cmaps'),
+    cMapPacked: true,
+    wasmUrl: assetDirectory('wasm'),
   });
 
-  const pdfDocument = await loadingTask.promise;
-  const pageTexts = [];
-
-  for (let i = 1; i <= pdfDocument.numPages; i++) {
-    const page = await pdfDocument.getPage(i);
-    const textContent = await page.getTextContent();
-    const pageString = textContent.items
-      .map((item) => item.str)
-      .filter((str) => str.trim().length > 0)
-      .join(' ');
-
-    if (pageString) {
-      pageTexts.push(pageString);
+  try {
+    const doc = await task.promise;
+    const pages = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      const content = await page.getTextContent();
+      const text = content.items
+        .map((item) => item.str)
+        .filter((str) => typeof str === 'string' && str.trim().length > 0)
+        .join(' ');
+      if (text) pages.push(text);
     }
-  }
 
-  return pageTexts.join('\n\n').trim();
+    return pages.join('\n\n').trim();
+  } finally {
+    await task.destroy();
+  }
 }
 
 module.exports = {
