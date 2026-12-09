@@ -22,9 +22,9 @@ FMT = "\t".join((
 ))
 
 
-def docker(*args):
+def docker(*args, input_text=None, cwd=None):
     return subprocess.run(["docker", *args], check=True, capture_output=True,
-                          text=True, timeout=15).stdout.strip()
+                          text=True, input=input_text, cwd=cwd, timeout=15).stdout.strip()
 
 
 def snapshot(files, run):
@@ -46,8 +46,14 @@ def snapshot(files, run):
 
 def desired(files, run):
     file_args = tuple(arg for file in files for arg in ("--file", str(file)))
-    out = run("compose", "--project-name", PROJECT, "--project-directory", str(files[0].parent),
-              *file_args, "config", "--hash", "*")
+    root = files[0].parent
+    compose = ("compose", "--project-name", PROJECT, "--project-directory", str(root))
+    # Older Compose config --hash skips service env_file resolution (docker/compose#14001).
+    # Render first and hash the canonical model via stdin, never printing or saving it.
+    # Keep Compose's dollar escaping intact for the second parse.
+    resolved = run(*compose, *file_args, "config", "--format", "json", cwd=root)
+    out = run(*compose, "--file", "-", "config", "--hash", "*",
+              input_text=resolved, cwd=root)
     entries = {}
     for row in out.splitlines():
         service, digest = row.split()
