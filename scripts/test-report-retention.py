@@ -30,13 +30,19 @@ def fake(*, app=None, app_later=None, redis=None, tags=None, tags_later=None,
     histories = iter((tags, tags if tags_later is None else tags_later))
     rc = iter((redis_hash, redis_hash_later or redis_hash))
 
-    def run(*cmd):
+    def run(*cmd, input_text=None, cwd=None):
         if cmd[:2] == ("container", "inspect"):
             return next(apps) if cmd[-1] == APP else redis
         if cmd[:2] == ("image", "ls") and f"reference={APP}:*" in cmd:
             return next(histories)
-        if cmd[0] == "compose" and cmd[-3:] == ("config", "--hash", "*"):
-            return f"{APP} {app_hash}\nredis {next(rc)}"
+        if cmd[0] == "compose":
+            if cwd != PATH.parent:
+                raise AssertionError("Compose must run from the project directory")
+            if cmd[-3:] == ("config", "--format", "json") and input_text is None:
+                return '{"services": {}}'
+            if (cmd[-5:] == ("--file", "-", "config", "--hash", "*")
+                    and input_text == '{"services": {}}'):
+                return f"{APP} {app_hash}\nredis {next(rc)}"
         raise AssertionError(f"Unexpected Docker command {cmd}")
 
     return run
@@ -93,10 +99,10 @@ class Retention(unittest.TestCase):
         redis = identity("redis", REDIS).replace(str(PATH), f"{PATH},{overlay}")
         calls = []
 
-        def run(*cmd):
-            if cmd[0] == "compose":
+        def run(*cmd, **kwargs):
+            if cmd[0] == "compose" and cmd[-2:] == ("--format", "json"):
                 calls.append(cmd)
-            return original(*cmd)
+            return original(*cmd, **kwargs)
 
         original = fake(app=app, redis=redis)
         got = R["collect"](PATH, run=run, overrides=(overlay,))
@@ -112,6 +118,18 @@ class Retention(unittest.TestCase):
             R["collect"](PATH, run=fake(app=app, redis=foreign_redis), overrides=(overlay,))
         with self.assertRaisesRegex(ValueError, "identidad"):
             R["collect"](PATH, run=fake(app=app, redis=redis))
+
+    def test_resolution_failure_does_not_fall_back_to_unresolved_hash(self):
+        original = fake()
+
+        def run(*cmd, **kwargs):
+            if cmd[-3:] == ("config", "--format", "json"):
+                raise R["subprocess"].CalledProcessError(1, cmd)
+            self.assertNotEqual(cmd[-3:], ("config", "--hash", "*"))
+            return original(*cmd, **kwargs)
+
+        with self.assertRaises(R["subprocess"].CalledProcessError):
+            R["collect"](PATH, run=run)
 
     def test_rejects_conflicting_aliases(self):
         with self.assertRaisesRegex(ValueError, "ambiguo"):

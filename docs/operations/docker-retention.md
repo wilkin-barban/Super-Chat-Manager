@@ -44,9 +44,16 @@ imprimir las variables de entorno:
     docker compose -p super-chat-manager -f docker-compose.yml -f docker-compose.vps.yml config --format json \
       | jq -e '.services["super-chat-manager"].deploy.resources.limits.memory | tonumber == 536870912'
 
-La huella histórica de la app aún difiere del modelo actual. No usar esa
-diferencia para recrear automáticamente el contenedor. Si más adelante se
-autoriza un despliegue con ambos archivos, pasa el mismo orden al informe:
+El informe compara con el contenedor la huella de la configuración **resuelta**.
+Compose 2.40.3 omite los valores de los archivos de entorno del servicio al
+ejecutar hash directamente (véase [docker/compose#14001](https://github.com/docker/compose/issues/14001)).
+Para que la comparación sí detecte cambios en esas variables, el informe
+resuelve el modelo y lo pasa por entrada estándar a Compose: no guarda ni
+imprime los valores. Si falla la resolución, no usa una huella incompleta.
 
-    python3 -B scripts/report-retention.py --compose-file docker-compose.yml \
-      --compose-override docker-compose.vps.yml
+En el VPS, indica los archivos activos en el mismo orden que en el despliegue:
+
+    python3 -B scripts/report-retention.py --compose-file docker-compose.yml       --compose-override ~/.config/super-chat-manager/docker-compose.vps.yml
+
+Una diferencia real sigue bloqueando la automatización. Este informe no borra
+imágenes incluso si las huellas coinciden.
